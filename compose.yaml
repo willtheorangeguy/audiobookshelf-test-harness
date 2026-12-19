@@ -1,0 +1,44 @@
+services:
+  fixtures:
+    build: fixtures
+    network_mode: none
+    volumes: [media:/media]
+  server:
+    image: ${SERVER_IMAGE:-ghcr.io/advplyr/audiobookshelf:2.39.0@sha256:2a75a62a6f03133ec03a9464f925269fb97c9ccc2d044a469641d79297cf10ed}
+    environment:
+      TZ: UTC
+      PORT: '80'
+    volumes:
+      - media:/media:ro
+      - state:/config
+      - metadata:/metadata
+  runner: &client
+    image: python:3.12-slim@sha256:a0f57064cbdcd6285fa45f51237ab0b35ea8ebaed06a1f5973e89e19dfb86704
+
+    working_dir: /work
+    volumes:
+      - ./runtime/${RUN}/secret:/secret:ro
+      - ./bootstrap:/work:ro
+      - ./fixtures/manifest.json:/manifest.json:ro
+      - ./runtime/${RUN}/client:/client
+    environment:
+      SERVER_URL: http://server:80
+    entrypoint: [python, -u]
+  check:
+    <<: *client
+    volumes:
+      - ./fixtures/manifest.json:/manifest.json:ro
+      - ./runtime/${RUN}/client:/client
+  integration:
+    <<: *client
+    volumes:
+      - ./reference:/work:ro
+      - ./runtime/${RUN}/client:/client
+    command: [export.py]
+networks:
+  default:
+    internal: true
+volumes:
+  state:
+  media:
+  metadata:
